@@ -2,7 +2,12 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { motion } from 'framer-motion'
+import { Mail, Lock, Sparkles, ArrowRight } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
+import { Input } from '../../components/ui/Input'
+import { Button } from '../../components/ui/Button'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -23,9 +28,9 @@ export default function LoginPage() {
       })
 
       if (error) {
-        setError(error.message)
+        setError("Email ou senha inválidos. Tente novamente.")
       } else {
-        router.push('/admin/links')
+        router.push('/dashboard')
       }
     } catch (err) {
       setError('Ocorreu um erro inesperado')
@@ -35,69 +40,81 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Entrar na sua conta
-          </h2>
-          <p className="mt-2 text-center text-sm text-gray-600">
-            Ou{' '}
-            <a href="/signup" className="font-medium text-indigo-600 hover:text-indigo-500">
-              criar uma nova conta
-            </a>
-          </p>
+    <div className="min-h-screen flex items-center justify-center bg-black relative overflow-hidden px-4">
+      {/* Background Ambience */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[500px] bg-primary/10 blur-[120px] rounded-full pointer-events-none" />
+
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.3 }}
+        className="max-w-md w-full glass rounded-3xl p-8 border border-white/10 relative z-10"
+      >
+        <div className="text-center mb-10">
+          <Link href="/" className="inline-flex items-center gap-2 mb-6 group">
+            <div className="bg-primary/20 p-2 rounded-lg group-hover:bg-primary/30 transition-colors">
+              <Sparkles className="w-6 h-6 text-primary" />
+            </div>
+            <span className="font-bold text-xl tracking-tight text-white">InstaBio<span className="text-primary">Pro</span></span>
+          </Link>
+          <h2 className="text-2xl font-bold text-white mb-2">Bem-vindo de volta!</h2>
+          <p className="text-zinc-400">Entre para gerenciar seus links.</p>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleLogin}>
+
+        <form className="space-y-6" onSubmit={handleLogin}>
           {error && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-xl text-sm"
+            >
               {error}
-            </div>
+            </motion.div>
           )}
-          <div className="rounded-md shadow-sm -space-y-px">
-            <div>
-              <label htmlFor="email" className="sr-only">
-                Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="sr-only">
-                Senha
-              </label>
-              <input
-                id="password"
-                name="password"
+
+          <div className="space-y-4">
+            <Input
+              label="Email"
+              placeholder="seu@email.com"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              icon={<Mail className="w-5 h-5" />}
+            />
+
+            <div className="space-y-2">
+              <Input
+                label="Senha"
+                placeholder="••••••••"
                 type="password"
                 required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Senha"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                icon={<Lock className="w-5 h-5" />}
               />
+              <div className="flex justify-end">
+                <Link href="/forgot-password" className="text-xs text-zinc-400 hover:text-white transition-colors">
+                  Esqueceu a senha?
+                </Link>
+              </div>
             </div>
           </div>
 
-          <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
-            >
-              {loading ? 'Entrando...' : 'Entrar'}
-            </button>
-          </div>
+          <Button type="submit" isLoading={loading} className="w-full">
+            Entrar <ArrowRight className="w-4 h-4 ml-2" />
+          </Button>
+
+
+
+          <p className="text-center text-sm text-zinc-500 mt-8">
+            Não tem uma conta?{' '}
+            <Link href="/signup" className="font-bold text-white hover:text-primary transition-colors">
+              Criar agora
+            </Link>
+          </p>
         </form>
-      </div>
+      </motion.div>
     </div>
   )
 }

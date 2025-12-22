@@ -1,20 +1,10 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
+import { ProfileView } from '../../components/profile/ProfileView'
 
-interface Profile {
-  id: string
-  username: string
-  bio: string
-}
-
-interface Link {
-  id: string
-  title: string
-  url: string
-}
-
-export async function generateMetadata({ params }: { params: { username: string } }) {
+export async function generateMetadata({ params }: { params: Promise<{ username: string }> }) {
+  const { username } = await params
   const cookieStore = await cookies()
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -35,76 +25,80 @@ export async function generateMetadata({ params }: { params: { username: string 
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('username')
-    .eq('username', params.username)
+    .select('username, bio, avatar_url, display_name, seo_title, seo_description, seo_image_url, theme_settings')
+    .eq('username', username)
     .single()
 
   if (!profile) {
-    return {
-      title: 'Usuário não encontrado | Instabio.pro'
-    }
+    return { title: 'Usuário não encontrado | Instabio.pro' }
   }
 
+  // Use SEO settings if available, otherwise fall back to defaults
+  const metaTitle = profile.seo_title || `${profile.display_name || profile.username} | Instabio.pro`
+  const metaDescription = profile.seo_description || profile.bio || `Confira os links de ${profile.display_name || profile.username}`
+  const metaImage = profile.seo_image_url || profile.avatar_url || ''
+
+  const themeSettings = profile.theme_settings as any
+  const customFavicon = themeSettings?.favicon || '/logo.png'
+
   return {
-    title: `${profile.username} | Instabio.pro`
+    title: metaTitle,
+    description: metaDescription,
+    openGraph: {
+      title: metaTitle,
+      description: metaDescription,
+      images: metaImage ? [metaImage] : []
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: metaTitle,
+      description: metaDescription,
+      images: metaImage ? [metaImage] : [],
+    },
+    icons: {
+      icon: customFavicon,
+      apple: customFavicon,
+    }
   }
 }
 
-export default async function ProfilePage({ params }: { params: { username: string } }) {
+export default async function PublicProfilePage({ params }: { params: Promise<{ username: string }> }) {
+  const { username } = await params
   const cookieStore = await cookies()
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options)
-          })
-        }
-      },
-    }
+    { cookies: { getAll: () => cookieStore.getAll(), setAll: () => { } } }
   )
 
+  // Fetch Profile & Theme Settings
   const { data: profile } = await supabase
     .from('profiles')
-    .select('id, username, bio')
-    .eq('username', params.username)
+    .select('id, username, display_name, bio, avatar_url, theme_settings, social_links') // Added social_links
+    .eq('username', username)
     .single()
 
   if (!profile) {
     notFound()
   }
 
+  // Fetch Links
   const { data: links } = await supabase
     .from('links')
-    .select('id, title, url')
+    .select('id, title, url, type, icon, image_url')
     .eq('user_id', profile.id)
-    .order('created_at', { ascending: true })
+    .order('order', { ascending: true })
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <div className="max-w-md mx-auto p-4">
-        <div className="text-center text-gray-700 mb-6">
-          {profile.bio || 'Sem biografia'}
-        </div>
-        <div className="space-y-4">
-          {links && links.map((link: Link) => (
-            <a
-              key={link.id}
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block w-full bg-white p-4 rounded-lg shadow-md text-center font-semibold text-gray-800 hover:scale-105 transform transition-transform"
-            >
-              {link.title}
-            </a>
-          ))}
-        </div>
-      </div>
-    </div>
+    <ProfileView
+      userId={profile.id}
+      username={profile.username}
+      display_name={profile.display_name} // Added prop
+      bio={profile.bio}
+      avatar_url={profile.avatar_url}
+      links={links || []}
+      themeSettings={profile.theme_settings}
+      social_links={profile.social_links}
+    />
   )
 }
